@@ -62,7 +62,7 @@ from .models import (
 from .security import expires_in, hash_secret, issue_token, make_id, now, token_hash, verify_secret
 from .seed import seed_demo_data
 from .seed_phase3 import seed_phase3_data
-from .services.inference import DeterministicDemoProvider, TAXONOMY
+from .services.inference import TAXONOMY, provider_for_mode
 from .services.quality import assess_media
 from .services.risk import calculate_risk
 from .storage import LocalStorage, checksum
@@ -501,6 +501,10 @@ def create_alert(
 def run_deterministic_inference(
     db: Session, ctx: Context, media: MediaFile, request: Request | None, idempotency_key: str | None = None
 ) -> Finding:
+    try:
+        inference_provider = provider_for_mode(SETTINGS.demo_mode)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     key = idempotency_key or f"infer:{media.id}:vision-solar-1.4.2"
     existing_job = db.scalar(
         select(InferenceJob).where(
@@ -517,7 +521,7 @@ def run_deterministic_inference(
         organization_id=ctx.organization_id,
         media_id=media.id,
         model_version_id=model.id,
-        provider="deterministic-demo",
+        provider=inference_provider.name,
         state="Running",
         idempotency_key=key,
         duration_ms=None,
@@ -532,7 +536,7 @@ def run_deterministic_inference(
         media_bytes = storage.get(media.storage_key)
     except FileNotFoundError:
         media_bytes = None
-    result = DeterministicDemoProvider().run(media.id, media.quality, content=media_bytes)
+    result = inference_provider.run(media.id, media.quality, content=media_bytes)
     review_state = (
         "pending" if result.severity == "critical" or result.confidence < 0.82 else "auto-accepted"
     )
@@ -586,7 +590,7 @@ def run_deterministic_inference(
         "Completed deterministic inference",
         "finding",
         finding.id,
-        provider="deterministic-demo",
+        provider=inference_provider.name,
         duration_ms=result.duration_ms,
     )
     return finding

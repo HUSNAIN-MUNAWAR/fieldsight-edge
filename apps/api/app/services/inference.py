@@ -71,3 +71,12 @@ class OptionalONNXProvider:
 
     def run(self, *_: Any, **__: Any) -> InferenceResult:
         raise RuntimeError("ONNX Runtime adapter is optional; configure a local model path in production.")
+
+
+def provider_for_mode(demo_mode: bool) -> DeterministicDemoProvider:
+    """Return only an explicitly allowed provider; never silently fake production inference."""
+    if demo_mode:
+        return DeterministicDemoProvider()
+    raise RuntimeError(
+        "No production inference provider is configured; install model weights and configure a real provider before inference."
+    )

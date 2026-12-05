@@ -1,4 +1,11 @@
-from app.services.inference import DeterministicDemoProvider
+import pytest
+
+from app.services.inference import DeterministicDemoProvider, provider_for_mode
+
+
+def test_production_mode_requires_a_real_inference_provider():
+    with pytest.raises(RuntimeError, match="production inference provider"):
+        provider_for_mode(False)
 
 
 def test_deterministic_demo_uses_media_bytes_when_available():
