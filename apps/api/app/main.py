@@ -26,7 +26,8 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from .config import Settings, validate_startup
-from .database import Base, SessionLocal, database_status, engine, get_session
+from .bootstrap import bootstrap_database
+from .database import database_status, get_session
 from .models import (
     APIKey,
     Alert,
@@ -60,8 +61,6 @@ from .models import (
     DeletionRequest,
 )
 from .security import expires_in, hash_secret, issue_token, make_id, now, token_hash, verify_secret
-from .seed import seed_demo_data
-from .seed_phase3 import seed_phase3_data
 from .services.inference import TAXONOMY, provider_for_mode
 from .services.quality import assess_media
 from .services.risk import calculate_risk
@@ -77,10 +76,7 @@ storage = LocalStorage()
 # Keep deterministic local/demo state available for that supported developer workflow;
 # explicit Alembic migration remains required in production mode.
 if SETTINGS.environment != "production":
-    Base.metadata.create_all(bind=engine)
-    with SessionLocal() as _bootstrap_db:
-        seed_demo_data(_bootstrap_db)
-        seed_phase3_data(_bootstrap_db)
+    bootstrap_database()
 
 
 def aware_datetime(value):
@@ -95,10 +91,7 @@ async def lifespan(_: FastAPI):
     # Local deterministic mode keeps the portfolio runnable without Docker.
     # Production deployments must run explicit Alembic migrations before startup.
     if SETTINGS.environment != "production":
-        Base.metadata.create_all(bind=engine)
-    with SessionLocal() as db:
-        seed_demo_data(db)
-        seed_phase3_data(db)
+        bootstrap_database()
     yield
 
 
