@@ -440,6 +440,8 @@ npm run test:e2e
 npm run capture:screens
 ```
 
+The API test suite creates an isolated temporary SQLite database and reseeds it before each test; it does not mutate the persistent local demo database under `apps/api/.data`. The current clean suite result is `15 passed`. Frontend/browser commands remain separate gates and require the declared Next.js toolchain and browser binaries.
+
 Migration verification:
 
 ```bash
