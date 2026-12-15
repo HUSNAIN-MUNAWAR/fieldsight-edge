@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import timedelta
 
 from fastapi.testclient import TestClient
@@ -5,6 +6,7 @@ from sqlalchemy import select
 
 from app.database import SessionLocal
 from app.main import app
+import app.main as main_module
 from app.models import TokenSession
 from app.security import now, token_hash
 
@@ -18,6 +20,11 @@ def test_health_and_demo_login():
     )
     assert response.status_code == 200
     assert response.json()["user"]["role"] == "Organization Admin"
+
+
+def test_non_demo_context_requires_bearer_token(monkeypatch):
+    monkeypatch.setattr(main_module, "SETTINGS", replace(main_module.SETTINGS, demo_mode=False))
+    assert client.get("/api/v1/dashboard").status_code == 401
 
 
 def test_refresh_tokens_expire_and_rotate():

@@ -203,7 +203,10 @@ def get_context(
     workspace: Annotated[str | None, Header(alias="X-FieldSight-Workspace")] = None,
 ) -> Context:
     user = db.get(User, DEMO_USER)
-    if authorization and authorization.lower().startswith("bearer "):
+    if not authorization:
+        if not SETTINGS.demo_mode:
+            raise HTTPException(status_code=401, detail="Bearer token is required.")
+    elif authorization.lower().startswith("bearer "):
         session = db.scalar(
             select(TokenSession).where(
                 TokenSession.token_hash == token_hash(authorization.split(" ", 1)[1]),
@@ -218,6 +221,8 @@ def get_context(
         if not session or session_expiry < now():
             raise HTTPException(status_code=401, detail="Token is expired or invalid.")
         user = db.get(User, session.user_id)
+    else:
+        raise HTTPException(status_code=401, detail="Bearer token is required.")
     if not user:
         raise HTTPException(status_code=401, detail="No active user context.")
     org_id = workspace or DEMO_ORG
