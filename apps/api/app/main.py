@@ -645,14 +645,15 @@ def refresh(
             TokenSession.refresh_hash == token_hash(refresh_token), TokenSession.revoked_at.is_(None)
         )
     )
-    if not session:
+    if not session or aware_datetime(session.expires_at) < now():
         raise HTTPException(status_code=401, detail="Refresh token is invalid.")
     access = issue_token()
+    rotated_refresh = issue_token("fsr")
     session.token_hash = token_hash(access)
-    session.expires_at = expires_in()
+    session.refresh_hash = token_hash(rotated_refresh)
     session.updated_at = now()
     db.commit()
-    return {"access_token": access, "token_type": "bearer"}
+    return {"access_token": access, "refresh_token": rotated_refresh, "token_type": "bearer"}
 
 
 @app.post("/api/v1/auth/logout")

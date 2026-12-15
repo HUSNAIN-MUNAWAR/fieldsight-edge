@@ -1,5 +1,12 @@
+from datetime import timedelta
+
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.database import SessionLocal
 from app.main import app
+from app.models import TokenSession
+from app.security import now, token_hash
 
 client = TestClient(app)
 
@@ -11,6 +18,32 @@ def test_health_and_demo_login():
     )
     assert response.status_code == 200
     assert response.json()["user"]["role"] == "Organization Admin"
+
+
+def test_refresh_tokens_expire_and_rotate():
+    login = client.post(
+        "/api/auth/login", json={"email": "admin@fieldsight.demo", "password": "DemoPass123!"}
+    )
+    refresh_token = login.json()["refresh_token"]
+
+    rotated = client.post("/api/auth/refresh", headers={"X-Refresh-Token": refresh_token})
+    assert rotated.status_code == 200
+    next_refresh_token = rotated.json()["refresh_token"]
+    assert next_refresh_token != refresh_token
+
+    replay = client.post("/api/auth/refresh", headers={"X-Refresh-Token": refresh_token})
+    assert replay.status_code == 401
+
+    with SessionLocal() as db:
+        session = db.scalar(
+            select(TokenSession).where(TokenSession.refresh_hash == token_hash(next_refresh_token))
+        )
+        assert session is not None
+        session.expires_at = now() - timedelta(minutes=1)
+        db.commit()
+
+    expired = client.post("/api/auth/refresh", headers={"X-Refresh-Token": next_refresh_token})
+    assert expired.status_code == 401
 
 
 def test_review_to_work_order_flow():
